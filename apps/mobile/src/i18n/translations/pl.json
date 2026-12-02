@@ -13858,5 +13858,21 @@
   "0ee67c40e79362f8": "Brak folderu roboczego",
   "2df76011417604dd": "Ten wątek będzie kontynuowany w pustym folderze. Historia rozmowy zostanie tutaj.",
   "9ed416604a3e6a5f": "Historia rozmowy zostanie w wątku. Pliki pozostaną w bieżącym folderze.",
-  "6837963e9a802a65": "Bieżący folder"
+  "6837963e9a802a65": "Bieżący folder",
+  "91a2d90a673703a7": "Powiadamiaj telefon o nieprzeczytanych wynikach",
+  "f842a9822025c18c": "Poczekaj przed powiadomieniem telefonu o ukończonym lub nieudanym wątku. Przeczytanie go wcześniej na dowolnym urządzeniu pomija powiadomienie. Zatwierdzenia i pytania zawsze powiadamiają od razu.",
+  "27c5ae7ed9835197": "Natychmiast",
+  "0be8fe4184700bfa": [
+    [
+      "minutes",
+      "plural",
+      {
+        "one": ["Po ", ["minutes"], " minucie"],
+        "few": ["Po ", ["minutes"], " minutach"],
+        "many": ["Po ", ["minutes"], " minutach"],
+        "other": ["Po ", ["minutes"], " minuty"]
+      }
+    ]
+  ],
+  "12563d355be85a38": "opóźnienie powiadomień"
 }

@@ -1,4 +1,4 @@
-import { msg, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
+import { msg, part, plural, T, useGT, useMessages, Var, type Msg } from "gt-react-native";
 import { useNavigation } from "@react-navigation/native";
 import { SettingsRow } from "./components/SettingsRow";
 import { AuthSettingsWriteScope } from "@t3tools/contracts";
@@ -6,6 +6,7 @@ import { readEnvironmentScope, useEnvironmentsWithScope } from "../../state/sess
 import { ScreenScrollView as ScrollView } from "../../components/ui/ScreenScrollView";
 import { AppText as Text } from "../../components/ui/AppText";
 import {
+  MOBILE_ALERT_DELAY_MINUTES,
   type ResponseStreamingMode,
   type ServerSettings,
   type ServerSettingsPatch,
@@ -391,6 +392,35 @@ function ServerSettingsDetail(props: { readonly page: SettingsPage }) {
                       separated={index > 0}
                       disabled={disabledFor("responseStreamingMode")}
                       onPress={() => write({ responseStreamingMode: choice.mode })}
+                    />
+                  ))}
+                </SettingsSection>
+                <SettingsSection
+                  title={gt`Alert phones about unread results`}
+                  footer={
+                    managed("mobileAlertDelayMinutes") ??
+                    (projectSelected
+                      ? gt`Environment-wide setting. Select All projects to change it.`
+                      : gt`Wait before alerting your phone about a finished or failed thread. Reading it on any device first skips the alert. Approvals and questions always alert immediately.`)
+                  }
+                  trailing={
+                    pendingWrites === 0 && uniform("mobileAlertDelayMinutes") === null ? (
+                      <MixedValuesLabel projectSelected={projectSelected} />
+                    ) : null
+                  }
+                >
+                  {MOBILE_ALERT_DELAY_MINUTES.map((minutes, index) => (
+                    <SettingsChoiceRow
+                      key={minutes}
+                      label={
+                        minutes === 0
+                          ? gt`Immediately`
+                          : gt`${plural({ minutes }, { one: part`After ${{ minutes }} minute`, other: part`After ${{ minutes }} minutes` })}`
+                      }
+                      selected={uniform("mobileAlertDelayMinutes") === minutes}
+                      separated={index > 0}
+                      disabled={disabledFor("mobileAlertDelayMinutes")}
+                      onPress={() => write({ mobileAlertDelayMinutes: minutes })}
                     />
                   ))}
                 </SettingsSection>

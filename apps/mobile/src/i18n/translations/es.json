@@ -12822,5 +12822,19 @@
   "0ee67c40e79362f8": "Falta la carpeta de trabajo",
   "2df76011417604dd": "Este hilo continuará en una carpeta vacía. La conversación se queda aquí.",
   "9ed416604a3e6a5f": "La conversación sigue en el hilo. Los archivos se quedan en su carpeta actual.",
-  "6837963e9a802a65": "Carpeta actual"
+  "6837963e9a802a65": "Carpeta actual",
+  "91a2d90a673703a7": "Avisar al teléfono de resultados sin leer",
+  "f842a9822025c18c": "Espera antes de avisar a tu teléfono de un hilo terminado o fallido. Si lo lees antes en cualquier dispositivo, no se envía el aviso. Las aprobaciones y preguntas siempre avisan al instante.",
+  "27c5ae7ed9835197": "Inmediatamente",
+  "0be8fe4184700bfa": [
+    [
+      "minutes",
+      "plural",
+      {
+        "one": ["Tras ", ["minutes"], " minuto"],
+        "other": ["Tras ", ["minutes"], " minutos"]
+      }
+    ]
+  ],
+  "12563d355be85a38": "retraso de avisos"
 }

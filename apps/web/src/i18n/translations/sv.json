@@ -22294,8 +22294,11 @@
     ]
   ],
   "91a2d90a673703a7": "Avisera telefonen om olästa resultat",
-  "598094cb9db60d0b": "Mobilaviseringar",
-  "f842a9822025c18c": "Vänta innan telefonen aviseras om en klar eller misslyckad tråd. Om du läser den först på någon enhet hoppas aviseringen över. Godkännanden och frågor aviseras alltid direkt.",
   "1a91cdbb9c18e33f": "Återställ fördröjningen för mobilaviseringar",
-  "278f8a9327d0312a": "mobil push avisering fördröjning minuter oläst tyst borta dator"
+  "278f8a9327d0312a": "mobil push avisering fördröjning minuter oläst tyst borta dator",
+  "6ab9881b2879bd48": [
+    "Vänta innan telefonen aviseras om en klar eller misslyckad tråd. Om du läser den först på någon enhet hoppas aviseringen över. Godkännanden och frågor aviseras alltid direkt. Kräver ",
+    ["product"],
+    " på telefonen."
+  ]
 }

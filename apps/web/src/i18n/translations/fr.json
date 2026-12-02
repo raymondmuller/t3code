@@ -22552,8 +22552,11 @@
     ]
   ],
   "91a2d90a673703a7": "Alerter le téléphone des résultats non lus",
-  "598094cb9db60d0b": "Alertes mobiles",
-  "f842a9822025c18c": "Attendre avant d’alerter votre téléphone d’un fil terminé ou en échec. Si vous le lisez d’abord sur n’importe quel appareil, l’alerte n’est pas envoyée. Les approbations et les questions alertent toujours immédiatement.",
   "1a91cdbb9c18e33f": "Réinitialiser le délai des alertes mobiles",
-  "278f8a9327d0312a": "mobile push notification délai minutes non lu silence absent bureau"
+  "278f8a9327d0312a": "mobile push notification délai minutes non lu silence absent bureau",
+  "6ab9881b2879bd48": [
+    "Attendre avant d’alerter votre téléphone d’un fil terminé ou en échec. Si vous le lisez d’abord sur n’importe quel appareil, l’alerte n’est pas envoyée. Les approbations et les questions alertent toujours immédiatement. Nécessite ",
+    ["product"],
+    " sur votre téléphone."
+  ]
 }

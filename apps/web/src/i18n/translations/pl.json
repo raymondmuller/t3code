@@ -24060,8 +24060,11 @@
     ]
   ],
   "91a2d90a673703a7": "Powiadamiaj telefon o nieprzeczytanych wynikach",
-  "598094cb9db60d0b": "Powiadomienia mobilne",
-  "f842a9822025c18c": "Poczekaj przed powiadomieniem telefonu o ukończonym lub nieudanym wątku. Przeczytanie go wcześniej na dowolnym urządzeniu pomija powiadomienie. Zatwierdzenia i pytania zawsze powiadamiają od razu.",
   "1a91cdbb9c18e33f": "Przywróć domyślne opóźnienie powiadomień mobilnych",
-  "278f8a9327d0312a": "telefon push powiadomienie opóźnienie minuty nieprzeczytane cisza nieobecność komputer"
+  "278f8a9327d0312a": "telefon push powiadomienie opóźnienie minuty nieprzeczytane cisza nieobecność komputer",
+  "6ab9881b2879bd48": [
+    "Poczekaj przed powiadomieniem telefonu o ukończonym lub nieudanym wątku. Przeczytanie go wcześniej na dowolnym urządzeniu pomija powiadomienie. Zatwierdzenia i pytania zawsze powiadamiają od razu. Wymaga ",
+    ["product"],
+    " na telefonie."
+  ]
 }

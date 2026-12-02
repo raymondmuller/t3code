@@ -807,8 +807,7 @@ export const SETTINGS_SEARCH_ITEMS = [
   {
     id: "mobile-alert-delay",
     title: msg("Alert phones about unread results"),
-    to: "/settings/threads",
-    scope: "environment-defaults",
+    to: "/settings/general",
     searchTerms: [msg("mobile push notification delay minutes unread quiet away desktop")],
   },
   {

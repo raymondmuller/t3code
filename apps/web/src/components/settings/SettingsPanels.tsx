@@ -1,6 +1,7 @@
 import { thrownErrorMessage } from "@t3tools/client-runtime/errors";
 import { m as resolveMessage } from "~/i18n/messages";
 import { useAtomValue } from "@effect/atom-react";
+import { MobileAlertDelaySetting } from "./MobileAlertDelaySetting";
 import { NotificationSettings } from "./NotificationSettings";
 import { PRIVACY_POLICY_URL } from "../../legalLinks";
 import { CheckIcon } from "lucide-react";
@@ -21,8 +22,6 @@ import {
   type DiffLayout,
   MAX_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
   MIN_SIDEBAR_AUTO_SETTLE_AFTER_DAYS,
-  MOBILE_ALERT_DELAY_MINUTES,
-  type MobileAlertDelayMinutes,
   type ResponseStreamingMode,
   type QuitConfirmationMode,
   SidebarProjectSortOrder,
@@ -143,11 +142,6 @@ import { downloadLocalUpdate } from "../sidebar/SidebarUpdatePill";
 import { useUpdateEverythingRun } from "../sidebar/updateEverythingRun";
 import { awaitsTrackSwitch, channelSwitchLabel } from "../sidebar/updateEverything.logic";
 import { isHostedByThisApp } from "../sidebar/useUpdateEverything";
-
-const mobileAlertDelayLabel = (minutes: MobileAlertDelayMinutes) =>
-  minutes === 0
-    ? msg("Immediately")
-    : msg`${plural({ minutes }, { one: part`After ${{ minutes }} minute`, other: part`After ${{ minutes }} minutes` })}`;
 
 const RESPONSE_STREAMING_MODE_LABELS: Record<ResponseStreamingMode, string> = {
   turn: msg("Wait for the full response"),
@@ -901,6 +895,7 @@ export function GeneralSettingsPanel() {
             />
           }
         />
+        <MobileAlertDelaySetting />
       </SettingsSection>
 
       <SettingsSection id="sidebar" title={gt`Sidebar`}>
@@ -1927,7 +1922,6 @@ export function ThreadsSettingsPanel() {
   const isProjectScope = scope.kind === "project" || scope.kind === "checkout";
   const environmentId = environment?.environmentId ?? null;
   const hasServerTargets = connectedEnvironments.length > 0;
-  const mixedMobileAlertDelay = useScopedSettingsMixed(["mobileAlertDelayMinutes"]);
   const mixedResponseStreamingMode = useScopedSettingsMixed(["responseStreamingMode"]);
   const providersByEnvironment = useEnvironmentProviders();
   const serverProviders =
@@ -2083,58 +2077,6 @@ export function ThreadsSettingsPanel() {
           }
         />
       </SettingsSection>
-
-      {!isProjectScope ? (
-        <SettingsSection id="mobile-alerts" title={gt`Mobile alerts`}>
-          <SettingsRow
-            serverScoped
-            settingKeys={["mobileAlertDelayMinutes"]}
-            {...setting("mobile-alert-delay")}
-            description={gt`Wait before alerting your phone about a finished or failed thread. Reading it on any device first skips the alert. Approvals and questions always alert immediately.`}
-            resetAction={
-              settings.mobileAlertDelayMinutes !==
-              DEFAULT_UNIFIED_SETTINGS.mobileAlertDelayMinutes ? (
-                <SettingResetButton
-                  ariaLabel={gt`Reset mobile alert delay to default`}
-                  onClick={() =>
-                    updateSettings({
-                      mobileAlertDelayMinutes: DEFAULT_UNIFIED_SETTINGS.mobileAlertDelayMinutes,
-                    })
-                  }
-                />
-              ) : null
-            }
-            control={
-              <Select
-                value={mixedMobileAlertDelay ? null : settings.mobileAlertDelayMinutes}
-                disabled={!hasServerTargets}
-                onValueChange={(value) => {
-                  if (value !== null) updateSettings({ mobileAlertDelayMinutes: value });
-                }}
-              >
-                <SelectTrigger
-                  size="sm"
-                  className="w-full sm:w-56"
-                  aria-label={gt`Alert phones about unread results`}
-                >
-                  <SelectValue>
-                    {mixedMobileAlertDelay
-                      ? gt`Mixed`
-                      : messages(mobileAlertDelayLabel(settings.mobileAlertDelayMinutes))}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectPopup align="end" alignItemWithTrigger={false}>
-                  {MOBILE_ALERT_DELAY_MINUTES.map((minutes) => (
-                    <SelectItem key={minutes} hideIndicator value={minutes}>
-                      {messages(mobileAlertDelayLabel(minutes))}
-                    </SelectItem>
-                  ))}
-                </SelectPopup>
-              </Select>
-            }
-          />
-        </SettingsSection>
-      ) : null}
 
       {hasServerTargets ? (
         <SettingsSection id="auto-settle" title={gt`Auto-settle`}>

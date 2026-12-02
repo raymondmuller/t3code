@@ -22508,8 +22508,11 @@
     ]
   ],
   "91a2d90a673703a7": "Telefon bei ungelesenen Ergebnissen benachrichtigen",
-  "598094cb9db60d0b": "Mobile Benachrichtigungen",
-  "f842a9822025c18c": "Warten, bevor dein Telefon über einen abgeschlossenen oder fehlgeschlagenen Thread benachrichtigt wird. Liest du ihn vorher auf einem beliebigen Gerät, entfällt die Benachrichtigung. Genehmigungen und Fragen werden immer sofort gemeldet.",
   "1a91cdbb9c18e33f": "Verzögerung mobiler Benachrichtigungen zurücksetzen",
-  "278f8a9327d0312a": "mobil push benachrichtigung verzögerung minuten ungelesen ruhe abwesend desktop"
+  "278f8a9327d0312a": "mobil push benachrichtigung verzögerung minuten ungelesen ruhe abwesend desktop",
+  "6ab9881b2879bd48": [
+    "Warten, bevor dein Telefon über einen abgeschlossenen oder fehlgeschlagenen Thread benachrichtigt wird. Liest du ihn vorher auf einem beliebigen Gerät, entfällt die Benachrichtigung. Genehmigungen und Fragen werden immer sofort gemeldet. Erfordert ",
+    ["product"],
+    " auf deinem Telefon."
+  ]
 }

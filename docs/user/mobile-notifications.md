@@ -16,14 +16,14 @@ Get push alerts, Live Activities, and home-screen widgets on iOS and Android whe
 
 ## Skip alerts for results you already read
 
-By default your phone alerts as soon as a thread finishes or fails. To give yourself time to read the result at your computer first, set **Alert phones about unread results** in **Settings → Threads** to 1, 2, 5, or 10 minutes; 2 minutes is a good start.
+By default your phone alerts as soon as a thread finishes or fails. To give yourself time to read the result at your computer first, set **Alert phones about unread results** in **Settings → Notifications** on your phone (shown when device notifications or live updates are on), or **Settings → General → Notifications** on desktop and web, to 1, 2, 5, or 10 minutes; 2 minutes is a good start.
 
 - Reading, settling, or snoozing the thread on any device skips the alert. Leaving a thread open on screen is not enough: T3 Code also looks for mouse or keyboard input after the result arrives.
 - A result that stays unread alerts your phone when the time is up. If nobody has used T3 Code within that time, it alerts right away.
 - Approvals and questions always alert right away.
 - The live card shows **Working** during the wait. If you read the result first, its row goes away instead of changing to **Done**.
 
-The setting applies to each environment.
+The setting applies to each environment and every phone connected to it.
 
 ## Notes
 

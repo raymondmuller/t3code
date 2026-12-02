@@ -12861,7 +12861,6 @@
   "9ed416604a3e6a5f": "Der Gesprächsverlauf bleibt im Thread. Die Dateien bleiben in ihrem aktuellen Ordner.",
   "6837963e9a802a65": "Aktueller Ordner",
   "91a2d90a673703a7": "Telefon bei ungelesenen Ergebnissen benachrichtigen",
-  "f842a9822025c18c": "Warten, bevor dein Telefon über einen abgeschlossenen oder fehlgeschlagenen Thread benachrichtigt wird. Liest du ihn vorher auf einem beliebigen Gerät, entfällt die Benachrichtigung. Genehmigungen und Fragen werden immer sofort gemeldet.",
   "27c5ae7ed9835197": "Sofort",
   "0be8fe4184700bfa": [
     [
@@ -12873,5 +12872,6 @@
       }
     ]
   ],
-  "12563d355be85a38": "Benachrichtigungsverzögerung"
+  "12563d355be85a38": "Benachrichtigungsverzögerung",
+  "387c82c8dd33be4c": "Warten, bevor dein Telefon über einen abgeschlossenen oder fehlgeschlagenen Thread benachrichtigt wird. Liest du ihn vorher auf einem beliebigen Gerät, entfällt die Benachrichtigung. Genehmigungen und Fragen werden immer sofort gemeldet. Gilt für alle Telefone, die mit den ausgewählten Umgebungen verbunden sind."
 }

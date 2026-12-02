@@ -12816,7 +12816,6 @@
   "9ed416604a3e6a5f": "O histórico da conversa é mantido. Os arquivos ficam na pasta atual.",
   "6837963e9a802a65": "Pasta atual",
   "91a2d90a673703a7": "Alertar o celular sobre resultados não lidos",
-  "f842a9822025c18c": "Aguarda antes de alertar seu celular sobre uma thread concluída ou com falha. Se você a ler antes em qualquer dispositivo, o alerta não é enviado. Aprovações e perguntas sempre alertam imediatamente.",
   "27c5ae7ed9835197": "Imediatamente",
   "0be8fe4184700bfa": [
     [
@@ -12828,5 +12827,6 @@
       }
     ]
   ],
-  "12563d355be85a38": "atraso de alertas"
+  "12563d355be85a38": "atraso de alertas",
+  "387c82c8dd33be4c": "Aguarda antes de alertar seu celular sobre uma thread concluída ou com falha. Se você a ler antes em qualquer dispositivo, o alerta não é enviado. Aprovações e perguntas sempre alertam imediatamente. Aplica-se a todos os celulares conectados aos ambientes selecionados."
 }

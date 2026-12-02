@@ -62,6 +62,9 @@ import { makePermissionStatusAtom } from "../../lib/permissionStatusAtom";
 import { runtime } from "../../lib/runtime";
 import { mobilePreferencesAtom, saveMobilePreferences } from "../../state/preferences";
 import { useSavedRemoteConnections } from "../../state/use-remote-environment-registry";
+import { MobileAlertDelaySection } from "./components/MobileAlertDelaySection";
+import { useSettingsEnvironmentMenu } from "./components/SettingsEnvironmentFilterHeader";
+import { useSettingsEnvironmentFilter } from "./settings-environment-filter";
 import { SettingsRow } from "./components/SettingsRow";
 import { SettingsSection } from "./components/SettingsSection";
 import { SettingsSwitchRow } from "./components/SettingsSwitchRow";
@@ -210,6 +213,12 @@ export function SettingsNotificationsRouteScreen() {
 function ConfiguredSettingsNotificationsRouteScreen() {
   const gt = useGT();
   const m = useMessages();
+  const { availableTargets } = useSettingsEnvironmentFilter();
+  const settingsMenu = useSettingsEnvironmentMenu();
+  const environmentMenu = {
+    ...settingsMenu,
+    items: settingsMenu.items.filter((item) => item.id === "environments"),
+  };
   const preferencesResult = useAtomValue(mobilePreferencesAtom);
   const agentAwarenessPushAvailable = supportsAgentAwarenessPush();
   const agentAwarenessPlatform = resolveAgentAwarenessPlatformPresentation(Platform.OS, m);
@@ -535,8 +544,20 @@ function ConfiguredSettingsNotificationsRouteScreen() {
     liveActivityWriteInFlight.current = false;
   };
 
+  const notificationsOn =
+    agentAwarenessPushAvailable && notificationStatus === "enabled" && notificationsReady;
+  const liveActivityOn =
+    agentAwarenessPushAvailable &&
+    (liveActivityStatus === "enabled" || liveActivityStatus === "linking") &&
+    deviceRegistered;
+  // The delay also holds back a Live Activity's finished state.
+  const showAlertDelay = notificationsOn || liveActivityOn;
+
   return (
-    <SettingsScreen title={gt`Notifications`}>
+    <SettingsScreen
+      title={gt`Notifications`}
+      menus={showAlertDelay && availableTargets.length > 1 ? [environmentMenu] : []}
+    >
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
         showsVerticalScrollIndicator={false}
@@ -557,9 +578,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
               notificationStatus === "unsupported"
             }
             subtitle={agentAwarenessSubtitle}
-            value={
-              agentAwarenessPushAvailable && notificationStatus === "enabled" && notificationsReady
-            }
+            value={notificationsOn}
             onValueChange={handleDeviceNotificationsChange}
           />
           <SettingsSwitchRow
@@ -579,11 +598,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
                 : gt`Live Activity Updates`
             }
             subtitle={agentAwarenessSubtitle}
-            value={
-              agentAwarenessPushAvailable &&
-              (liveActivityStatus === "enabled" || liveActivityStatus === "linking") &&
-              deviceRegistered
-            }
+            value={liveActivityOn}
             onValueChange={(enabled) => void handleLiveActivitiesChange(enabled)}
           />
           {liveActivityStatus === "signed-out" && canClearLiveActivitiesPreference ? (
@@ -608,6 +623,7 @@ function ConfiguredSettingsNotificationsRouteScreen() {
             />
           ) : null}
         </SettingsSection>
+        {showAlertDelay ? <MobileAlertDelaySection /> : null}
       </ScrollView>
     </SettingsScreen>
   );

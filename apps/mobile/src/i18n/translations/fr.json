@@ -12869,7 +12869,6 @@
   "9ed416604a3e6a5f": "L’historique de la conversation est conservé. Les fichiers restent dans leur dossier actuel.",
   "6837963e9a802a65": "Dossier actuel",
   "91a2d90a673703a7": "Alerter le téléphone des résultats non lus",
-  "f842a9822025c18c": "Attendre avant d’alerter votre téléphone d’un fil terminé ou en échec. Si vous le lisez d’abord sur n’importe quel appareil, l’alerte n’est pas envoyée. Les approbations et les questions alertent toujours immédiatement.",
   "27c5ae7ed9835197": "Immédiatement",
   "0be8fe4184700bfa": [
     [
@@ -12881,5 +12880,6 @@
       }
     ]
   ],
-  "12563d355be85a38": "délai d’alerte"
+  "12563d355be85a38": "délai d’alerte",
+  "387c82c8dd33be4c": "Attendre avant d’alerter votre téléphone d’un fil terminé ou en échec. Si vous le lisez d’abord sur n’importe quel appareil, l’alerte n’est pas envoyée. Les approbations et les questions alertent toujours immédiatement. S’applique à tous les téléphones connectés aux environnements sélectionnés."
 }

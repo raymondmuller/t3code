@@ -12616,7 +12616,6 @@
   "9ed416604a3e6a5f": "The conversation stays with the thread. Files stay in their current folder.",
   "6837963e9a802a65": "Current folder",
   "91a2d90a673703a7": "Alert phones about unread results",
-  "f842a9822025c18c": "Wait before alerting your phone about a finished or failed thread. Reading it on any device first skips the alert. Approvals and questions always alert immediately.",
   "27c5ae7ed9835197": "Immediately",
   "0be8fe4184700bfa": [
     [
@@ -12628,5 +12627,6 @@
       }
     ]
   ],
-  "12563d355be85a38": "alert delay"
+  "12563d355be85a38": "alert delay",
+  "387c82c8dd33be4c": "Wait before alerting your phone about a finished or failed thread. Reading it on any device first skips the alert. Approvals and questions always alert immediately. Applies to every phone connected to the selected environments."
 }

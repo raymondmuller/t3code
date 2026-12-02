@@ -12689,7 +12689,6 @@
   "9ed416604a3e6a5f": "Konversationen följer med tråden. Filerna ligger kvar i den nuvarande mappen.",
   "6837963e9a802a65": "Nuvarande mapp",
   "91a2d90a673703a7": "Avisera telefonen om olästa resultat",
-  "f842a9822025c18c": "Vänta innan telefonen aviseras om en klar eller misslyckad tråd. Om du läser den först på någon enhet hoppas aviseringen över. Godkännanden och frågor aviseras alltid direkt.",
   "27c5ae7ed9835197": "Omedelbart",
   "0be8fe4184700bfa": [
     [
@@ -12701,5 +12700,6 @@
       }
     ]
   ],
-  "12563d355be85a38": "aviseringsfördröjning"
+  "12563d355be85a38": "aviseringsfördröjning",
+  "387c82c8dd33be4c": "Vänta innan telefonen aviseras om en klar eller misslyckad tråd. Om du läser den först på någon enhet hoppas aviseringen över. Godkännanden och frågor aviseras alltid direkt. Gäller alla telefoner som är anslutna till de valda miljöerna."
 }

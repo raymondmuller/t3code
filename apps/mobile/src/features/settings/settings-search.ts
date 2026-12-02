@@ -27,6 +27,7 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`alerts`,
     msg({ context: "settings search keyword" })`live activity`,
     msg({ context: "settings search keyword" })`agent activity`,
+    msg({ context: "settings search keyword" })`alert delay`,
   ],
   SettingsAppearance: [
     msg({ context: "settings search keyword" })`theme`,
@@ -115,7 +116,6 @@ const SETTINGS_SEARCH_TERMS = {
     msg({ context: "settings search keyword" })`default permissions`,
     msg({ context: "settings search keyword" })`access`,
     msg({ context: "settings search keyword" })`response streaming`,
-    msg({ context: "settings search keyword" })`alert delay`,
     msg({ context: "settings search keyword" })`preview browser`,
     msg({ context: "settings search keyword" })`browser access`,
     msg({ context: "settings search keyword" })`auto-settle`,

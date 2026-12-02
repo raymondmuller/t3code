@@ -38,6 +38,8 @@ export class BackgroundPolicy extends Context.Service<
     readonly shouldRunOpportunisticWork: Effect.Effect<boolean>;
     /** Host power and lock state only, for server-owned work that no client lease asks for. */
     readonly shouldRunHostWork: Effect.Effect<boolean>;
+    /** When someone last used any client here. Outlives the client's lease. */
+    readonly lastInteractionAt: Effect.Effect<DateTime.Utc | null>;
   }
 >()("t3/background/BackgroundPolicy") {}
 
@@ -198,6 +200,7 @@ export const make = Effect.fn("background.policy.make")(function* () {
   const hostPowerMonitor = yield* HostPowerMonitor.HostPowerMonitor;
   const serverSettings = yield* ServerSettings.ServerSettingsService;
   const leasesRef = yield* Ref.make(new Map<string, ClientActivityLease>());
+  const lastInteractionRef = yield* Ref.make<DateTime.Utc | null>(null);
 
   const backgroundActivitySettings = serverSettings.getSettings.pipe(
     Effect.map(resolveServerBackgroundActivitySettings),
@@ -235,6 +238,19 @@ export const make = Effect.fn("background.policy.make")(function* () {
       expiresAt,
     };
     yield* Ref.update(leasesRef, (leases) => upsertClientActivityLease(leases, lease, now));
+    const msSinceInteraction =
+      input.msSinceInteraction === undefined
+        ? input.recentlyInteracted
+          ? 0
+          : null
+        : input.msSinceInteraction;
+    if (msSinceInteraction === null) return;
+    const interactedAt = DateTime.subtract(now, {
+      milliseconds: Math.max(msSinceInteraction, 0),
+    });
+    yield* Ref.update(lastInteractionRef, (current) =>
+      current === null ? interactedAt : DateTime.max(current, interactedAt),
+    );
   });
 
   const removeRpcClient: BackgroundPolicy["Service"]["removeRpcClient"] = (
@@ -299,6 +315,7 @@ export const make = Effect.fn("background.policy.make")(function* () {
     shouldRunScopeWork,
     shouldRunOpportunisticWork,
     shouldRunHostWork,
+    lastInteractionAt: Ref.get(lastInteractionRef),
   });
 });
 

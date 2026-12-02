@@ -1,9 +1,10 @@
-import { EnvironmentRegistry } from "@t3tools/client-runtime/connection";
-import { EnvironmentId, WS_METHODS } from "@t3tools/contracts";
+import { EnvironmentRegistry, EnvironmentSupervisor } from "@t3tools/client-runtime/connection";
+import { type ClientActivityReportInput, EnvironmentId, WS_METHODS } from "@t3tools/contracts";
 import { afterEach, beforeEach, describe, expect, it } from "@effect/vitest";
 import * as Cause from "effect/Cause";
 import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
+import * as Option from "effect/Option";
 import * as SubscriptionRef from "effect/SubscriptionRef";
 import * as TestClock from "effect/testing/TestClock";
 import { vi } from "vite-plus/test";
@@ -77,6 +78,7 @@ describe("layer", () => {
     };
     vi.stubGlobal("window", {
       ...listeners,
+      dispatchEvent: target.dispatchEvent.bind(target),
       localStorage: { getItem: () => "client", setItem: () => undefined },
     });
     vi.stubGlobal("document", { ...listeners, visibilityState: "visible", hasFocus: () => true });
@@ -85,6 +87,40 @@ describe("layer", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
   });
+
+  it.effect("counts input, not the page load, as interaction", () =>
+    Effect.gen(function* () {
+      const environmentId = EnvironmentId.make("environment-reporter-test");
+      const entries = yield* SubscriptionRef.make(new Map([[environmentId, {}]]));
+      const reported: Array<number | null | undefined> = [];
+      const client = {
+        [WS_METHODS.serverReportClientActivity]: (input: ClientActivityReportInput) =>
+          Effect.sync(() => void reported.push(input.msSinceInteraction)),
+      };
+      const supervisor = EnvironmentSupervisor.EnvironmentSupervisor.of({
+        target: { environmentId },
+        session: yield* SubscriptionRef.make(Option.some({ client })),
+      } as unknown as EnvironmentSupervisor.EnvironmentSupervisor["Service"]);
+      const registry = EnvironmentRegistry.EnvironmentRegistry.of({
+        entries,
+        run: ((_environmentId, effect) =>
+          Effect.provideService(
+            effect,
+            EnvironmentSupervisor.EnvironmentSupervisor,
+            supervisor,
+          )) as EnvironmentRegistry.EnvironmentRegistry["Service"]["run"],
+      } as unknown as EnvironmentRegistry.EnvironmentRegistry["Service"]);
+
+      yield* Layer.build(
+        layer.pipe(Layer.provide(Layer.succeed(EnvironmentRegistry.EnvironmentRegistry, registry))),
+      );
+      yield* TestClock.adjust("1 second");
+      window.dispatchEvent(new Event("keydown"));
+      yield* TestClock.adjust("24 seconds");
+      yield* TestClock.adjust("1 second");
+      expect(reported).toEqual([null, 24_250]);
+    }),
+  );
 
   // As when an environment's connection is torn down while its report is in flight.
   it.effect("keeps reporting after a report is interrupted", () =>

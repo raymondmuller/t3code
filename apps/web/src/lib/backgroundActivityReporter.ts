@@ -87,6 +87,7 @@ function wasRecentlyInteracted(lastInteractionAtMs: number, observedAtMs: number
 function createActivityReport(
   environmentId: EnvironmentId,
   lastInteractionAtMs: number,
+  lastInputAtMs: number | null,
   observedAtMs: number,
 ): ClientActivityReportInput {
   const scopes = [...BASELINE_SCOPES];
@@ -102,6 +103,7 @@ function createActivityReport(
     visible: document.visibilityState === "visible",
     focused: document.hasFocus(),
     recentlyInteracted: wasRecentlyInteracted(lastInteractionAtMs, observedAtMs),
+    msSinceInteraction: lastInputAtMs === null ? null : Math.max(observedAtMs - lastInputAtMs, 0),
     appState: document.visibilityState === "visible" ? "active" : "background",
     scopes,
     ttlMs: LEASE_TTL_MS,
@@ -183,10 +185,13 @@ export const layer = Layer.effectDiscard(
     const reportRequests = yield* Queue.sliding<void>(1);
     const requestReport = () => Queue.offerUnsafe(reportRequests, undefined);
     let lastInteractionAtMs = clock.currentTimeMillisUnsafe();
+    // Unlike `lastInteractionAtMs`, a page load does not count: nobody may be there.
+    let lastInputAtMs: number | null = null;
     const recordInteraction = () => {
       const observedAtMs = clock.currentTimeMillisUnsafe();
       const wasRecent = wasRecentlyInteracted(lastInteractionAtMs, observedAtMs);
       lastInteractionAtMs = observedAtMs;
+      lastInputAtMs = observedAtMs;
       if (!wasRecent) {
         requestReport();
       }
@@ -204,7 +209,12 @@ export const layer = Layer.effectDiscard(
               environmentId,
               request(
                 WS_METHODS.serverReportClientActivity,
-                createActivityReport(environmentId, lastInteractionAtMs, observedAtMs),
+                createActivityReport(
+                  environmentId,
+                  lastInteractionAtMs,
+                  lastInputAtMs,
+                  observedAtMs,
+                ),
               ),
             )
             // Not `ignore`: tearing down an environment mid-request interrupts its report,

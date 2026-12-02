@@ -71,6 +71,8 @@ export const ClientActivityReportInput = Schema.Struct({
   visible: Schema.Boolean,
   focused: Schema.Boolean,
   recentlyInteracted: Schema.Boolean,
+  /** Time since real input, null before any. Clients that omit it only have `recentlyInteracted`. */
+  msSinceInteraction: Schema.optionalKey(Schema.NullOr(Schema.Number)),
   appState: Schema.optionalKey(Schema.Literals(["active", "inactive", "background", "unknown"])),
   lowPowerMode: Schema.optionalKey(BackgroundBooleanState),
   scopes: Schema.Array(BackgroundScope),

@@ -10,6 +10,7 @@ import * as Effect from "effect/Effect";
 import * as Layer from "effect/Layer";
 import * as PubSub from "effect/PubSub";
 import * as Stream from "effect/Stream";
+import * as TestClock from "effect/testing/TestClock";
 
 import * as ServerSettings from "../serverSettings.ts";
 import * as BackgroundPolicy from "./BackgroundPolicy.ts";
@@ -69,6 +70,31 @@ function layerFor(
 }
 
 describe("BackgroundPolicy", () => {
+  it.effect("remembers the latest interaction across clients and disconnects", () =>
+    Effect.gen(function* () {
+      yield* TestClock.adjust("1 minute");
+      const policy = yield* BackgroundPolicy.BackgroundPolicy;
+      const sessionId = AuthSessionId.make("session-1");
+      const report = (overrides: Partial<ClientActivityReportInput>) =>
+        policy.reportClientActivity(sessionId, RpcClientId.make(1), makeReport(overrides));
+      const lastInteraction = Effect.map(policy.lastInteractionAt, (at) =>
+        at === null ? null : DateTime.formatIso(at),
+      );
+
+      // A freshly loaded page has seen no input, whatever `recentlyInteracted` says.
+      yield* report({ msSinceInteraction: null });
+      assert.isNull(yield* lastInteraction);
+      yield* report({ msSinceInteraction: 10_000 });
+      assert.equal(yield* lastInteraction, "1970-01-01T00:00:50.000Z");
+      yield* report({ clientId: "idle-client", msSinceInteraction: 60_000 });
+      yield* policy.removeRpcClient(sessionId, RpcClientId.make(1));
+      assert.equal(yield* lastInteraction, "1970-01-01T00:00:50.000Z");
+      // Mobile and older clients only send the flag.
+      yield* report({ clientKind: "mobile" });
+      assert.equal(yield* lastInteraction, "1970-01-01T00:01:00.000Z");
+    }).pipe(Effect.provide(layerFor(nominalHostPower))),
+  );
+
   it.effect("removes all leases for a disconnected websocket connection", () =>
     Effect.gen(function* () {
       const policy = yield* BackgroundPolicy.BackgroundPolicy;

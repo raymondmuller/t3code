@@ -22445,5 +22445,20 @@
         "other": [["count"], " outras aguardam fora deste filtro."]
       }
     ]
-  ]
+  ],
+  "0be8fe4184700bfa": [
+    [
+      "minutes",
+      "plural",
+      {
+        "one": ["Após ", ["minutes"], " minuto"],
+        "other": ["Após ", ["minutes"], " minutos"]
+      }
+    ]
+  ],
+  "91a2d90a673703a7": "Alertar o celular sobre resultados não lidos",
+  "598094cb9db60d0b": "Alertas no celular",
+  "f842a9822025c18c": "Aguarda antes de alertar seu celular sobre uma thread concluída ou com falha. Se você a ler antes em qualquer dispositivo, o alerta não é enviado. Aprovações e perguntas sempre alertam imediatamente.",
+  "1a91cdbb9c18e33f": "Redefinir o atraso dos alertas no celular",
+  "278f8a9327d0312a": "celular push notificação atraso minutos não lido silêncio ausente desktop"
 }

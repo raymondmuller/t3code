@@ -22429,5 +22429,20 @@
         "other": [["count"], " más esperan fuera de este filtro."]
       }
     ]
-  ]
+  ],
+  "0be8fe4184700bfa": [
+    [
+      "minutes",
+      "plural",
+      {
+        "one": ["Tras ", ["minutes"], " minuto"],
+        "other": ["Tras ", ["minutes"], " minutos"]
+      }
+    ]
+  ],
+  "91a2d90a673703a7": "Avisar al teléfono de resultados sin leer",
+  "598094cb9db60d0b": "Avisos en el móvil",
+  "f842a9822025c18c": "Espera antes de avisar a tu teléfono de un hilo terminado o fallido. Si lo lees antes en cualquier dispositivo, no se envía el aviso. Las aprobaciones y preguntas siempre avisan al instante.",
+  "1a91cdbb9c18e33f": "Restablecer el retraso de los avisos en el móvil",
+  "278f8a9327d0312a": "móvil push notificación retraso minutos sin leer silencio ausente escritorio"
 }

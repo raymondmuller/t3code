@@ -805,6 +805,13 @@ export const SETTINGS_SEARCH_ITEMS = [
     searchTerms: [msg("timestamp clock locale system browser os 12 hour 24 hour")],
   },
   {
+    id: "mobile-alert-delay",
+    title: msg("Alert phones about unread results"),
+    to: "/settings/threads",
+    scope: "environment-defaults",
+    searchTerms: [msg("mobile push notification delay minutes unread quiet away desktop")],
+  },
+  {
     id: "response-streaming",
     title: msg("Response streaming"),
     to: "/settings/threads",

@@ -1432,7 +1432,7 @@ export const CloudSpeechCredentials = Schema.Struct({
   openrouter: CloudSpeechCredential,
 });
 
-const MOBILE_ALERT_DELAY_MINUTES = [0, 1, 2, 5, 10] as const;
+export const MOBILE_ALERT_DELAY_MINUTES = [0, 1, 2, 5, 10] as const;
 export const MobileAlertDelayMinutes = Schema.Literals(MOBILE_ALERT_DELAY_MINUTES);
 export type MobileAlertDelayMinutes = typeof MobileAlertDelayMinutes.Type;
 

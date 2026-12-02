@@ -24046,5 +24046,22 @@
         "other": [["count"], " kolejnych czeka poza tym filtrem."]
       }
     ]
-  ]
+  ],
+  "0be8fe4184700bfa": [
+    [
+      "minutes",
+      "plural",
+      {
+        "one": ["Po ", ["minutes"], " minucie"],
+        "few": ["Po ", ["minutes"], " minutach"],
+        "many": ["Po ", ["minutes"], " minutach"],
+        "other": ["Po ", ["minutes"], " minuty"]
+      }
+    ]
+  ],
+  "91a2d90a673703a7": "Powiadamiaj telefon o nieprzeczytanych wynikach",
+  "598094cb9db60d0b": "Powiadomienia mobilne",
+  "f842a9822025c18c": "Poczekaj przed powiadomieniem telefonu o ukończonym lub nieudanym wątku. Przeczytanie go wcześniej na dowolnym urządzeniu pomija powiadomienie. Zatwierdzenia i pytania zawsze powiadamiają od razu.",
+  "1a91cdbb9c18e33f": "Przywróć domyślne opóźnienie powiadomień mobilnych",
+  "278f8a9327d0312a": "telefon push powiadomienie opóźnienie minuty nieprzeczytane cisza nieobecność komputer"
 }

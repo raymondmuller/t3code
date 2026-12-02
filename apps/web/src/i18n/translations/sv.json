@@ -15109,14 +15109,28 @@
     "+ resultat i ",
     ["files"],
     " ",
-    ["fileCount", "plural", { "one": "fil", "other": "filer" }]
+    [
+      "fileCount",
+      "plural",
+      {
+        "one": "fil",
+        "other": "filer"
+      }
+    ]
   ],
   "3a11ba8042e776cd": [
     ["results"],
     " resultat i ",
     ["files"],
     " ",
-    ["fileCount", "plural", { "one": "fil", "other": "filer" }]
+    [
+      "fileCount",
+      "plural",
+      {
+        "one": "fil",
+        "other": "filer"
+      }
+    ]
   ],
   "3f7cc599f76d9a2b": "Kontrollerar filåtkomst…",
   "1dba319be363366f": "Inga resultat hittades.",
@@ -22268,5 +22282,20 @@
         "other": [["count"], " till väntar utanför det här filtret."]
       }
     ]
-  ]
+  ],
+  "0be8fe4184700bfa": [
+    [
+      "minutes",
+      "plural",
+      {
+        "one": ["Efter ", ["minutes"], " minut"],
+        "other": ["Efter ", ["minutes"], " minuter"]
+      }
+    ]
+  ],
+  "91a2d90a673703a7": "Avisera telefonen om olästa resultat",
+  "598094cb9db60d0b": "Mobilaviseringar",
+  "f842a9822025c18c": "Vänta innan telefonen aviseras om en klar eller misslyckad tråd. Om du läser den först på någon enhet hoppas aviseringen över. Godkännanden och frågor aviseras alltid direkt.",
+  "1a91cdbb9c18e33f": "Återställ fördröjningen för mobilaviseringar",
+  "278f8a9327d0312a": "mobil push avisering fördröjning minuter oläst tyst borta dator"
 }

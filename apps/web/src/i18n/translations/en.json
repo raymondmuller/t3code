@@ -22137,5 +22137,20 @@
         "other": [["count"], " more wait outside this filter."]
       }
     ]
-  ]
+  ],
+  "0be8fe4184700bfa": [
+    [
+      "minutes",
+      "plural",
+      {
+        "one": ["After ", ["minutes"], " minute"],
+        "other": ["After ", ["minutes"], " minutes"]
+      }
+    ]
+  ],
+  "91a2d90a673703a7": "Alert phones about unread results",
+  "598094cb9db60d0b": "Mobile alerts",
+  "f842a9822025c18c": "Wait before alerting your phone about a finished or failed thread. Reading it on any device first skips the alert. Approvals and questions always alert immediately.",
+  "1a91cdbb9c18e33f": "Reset mobile alert delay to default",
+  "278f8a9327d0312a": "mobile push notification delay minutes unread quiet away desktop"
 }

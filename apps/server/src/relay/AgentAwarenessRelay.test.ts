@@ -10,6 +10,7 @@ import {
   type OrchestrationV2TurnItem,
   ProjectId,
   ProviderInstanceId,
+  type MobileAlertDelayMinutes,
   RunId,
   RuntimeRequestId,
   ThreadId,
@@ -31,6 +32,7 @@ import * as FetchHttpClient from "effect/http/FetchHttpClient";
 
 import * as EnvironmentKeys from "../cloud/environmentKeys.ts";
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import {
   PUBLISH_AGENT_ACTIVITY_SECRET,
   RELAY_ENVIRONMENT_CREDENTIAL_SECRET,
@@ -42,6 +44,7 @@ import * as ProjectionStore from "../orchestration-v2/ProjectionStore.ts";
 import * as SqlitePersistence from "../persistence/Sqlite.ts";
 import * as ThreadManagementService from "../orchestration-v2/ThreadManagementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
+import * as ServerSettings from "../serverSettings.ts";
 import * as AgentAwarenessRelay from "./AgentAwarenessRelay.ts";
 
 const THREAD_ID = ThreadId.make("relay-thread");
@@ -172,6 +175,7 @@ const makeTestRelay = Effect.fnUntraced(function* (
     readonly readShell?: (threadId: ThreadId) => Effect.Effect<OrchestrationV2ThreadShell | null>;
     readonly domainEvents?: Stream.Stream<OrchestrationV2DomainEvent>;
     readonly catchUpThreads?: ReadonlyArray<OrchestrationV2ThreadShell>;
+    readonly alertDelayMinutes?: MobileAlertDelayMinutes;
   } = {},
 ) {
   const values = new Map<string, Uint8Array>(
@@ -205,6 +209,7 @@ const makeTestRelay = Effect.fnUntraced(function* (
     getOrCreateRandom: unused,
   });
   const currentShell = yield* Ref.make<OrchestrationV2ThreadShell | null>(shell());
+  const lastInteractionAt = yield* Ref.make<DateTime.Utc | null>(null);
   const shellReads: ThreadId[] = [];
   const catchUp = { activitySnapshotReads: 0 };
   const threads = ThreadManagementService.ThreadManagementService.of({
@@ -315,7 +320,15 @@ const makeTestRelay = Effect.fnUntraced(function* (
     deletedAt: null,
   };
   const relay = yield* AgentAwarenessRelay.make.pipe(
-    Effect.provide(EnvironmentKeys.layer),
+    Effect.provide(
+      Layer.mergeAll(
+        EnvironmentKeys.layer,
+        ServerSettings.layerTest({ mobileAlertDelayMinutes: options.alertDelayMinutes ?? 0 }),
+        Layer.mock(BackgroundPolicy.BackgroundPolicy)({
+          lastInteractionAt: Ref.get(lastInteractionAt),
+        }),
+      ),
+    ),
     Effect.provideService(ServerSecretStore.ServerSecretStore, secrets),
     Effect.provideService(ThreadManagementService.ThreadManagementService, threads),
     Effect.provideService(ServerEnvironment.ServerEnvironment, {
@@ -338,7 +351,277 @@ const makeTestRelay = Effect.fnUntraced(function* (
     Effect.provideService(FetchHttpClient.Fetch, fetch),
     Effect.provide(NodeCrypto.layer),
   );
-  return { relay, secrets, secretReads, currentShell, shellReads, publications, catchUp };
+  return {
+    relay,
+    secrets,
+    secretReads,
+    currentShell,
+    lastInteractionAt,
+    shellReads,
+    publications,
+    catchUp,
+  };
+});
+
+/** A two-minute unread wait at `NOW`, with a running card published and someone at a client. */
+const makeUnreadWait = Effect.fnUntraced(function* (
+  options: Parameters<typeof makeTestRelay>[0] = {},
+) {
+  yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(NOW)));
+  const test = yield* makeTestRelay({ alertDelayMinutes: 2, ...options });
+  const touch = Effect.flatMap(DateTime.now, (now) => Ref.set(test.lastInteractionAt, now));
+  const publish = (next: OrchestrationV2ThreadShell) =>
+    Ref.set(test.currentShell, next).pipe(Effect.andThen(test.relay.publishThread(THREAD_ID)));
+  const advance = Effect.fnUntraced(function* (duration: "5 seconds" | "1 minute" | "2 minutes") {
+    yield* TestClock.adjust(duration);
+    yield* test.relay.drain;
+  });
+  const phases = () => test.publications.map(({ state }) => state?.phase ?? null);
+  yield* touch;
+  yield* publish(shell());
+  yield* TestClock.adjust("1 second");
+  return { ...test, touch, publish, advance, phases };
+});
+
+const COMPLETED_AT = DateTime.makeUnsafe("2026-09-04T12:00:01.000Z");
+const finished = (overrides: Partial<OrchestrationV2ThreadShell> = {}) =>
+  shell({
+    status: "completed",
+    latestRunId: RunId.make("run-1"),
+    latestRunCompletedAt: COMPLETED_AT,
+    updatedAt: COMPLETED_AT,
+    ...overrides,
+  });
+const read = { lastVisitedAt: COMPLETED_AT };
+
+describe("unread wait", () => {
+  it.effect.each(["completed", "failed"] as const)(
+    "alerts once, freshly timed, when a %s result stays unread",
+    (status) =>
+      Effect.gen(function* () {
+        const { publish, advance, phases, publications } = yield* makeUnreadWait();
+        yield* publish(finished({ status }));
+        yield* advance("1 minute");
+        assert.deepEqual(phases(), ["running"]);
+        yield* advance("1 minute");
+        yield* advance("5 seconds");
+        assert.deepEqual(phases(), ["running", status]);
+        assert.equal(publications[1]?.state?.updatedAt, "2026-09-04T12:02:01.000Z");
+
+        // A rename keeps the alert time, so the phone does not alert again.
+        yield* publish(finished({ status, title: "Renamed" }));
+        yield* advance("5 seconds");
+        assert.equal(publications[2]?.state?.updatedAt, "2026-09-04T12:02:01.000Z");
+      }),
+  );
+
+  const handledBy: Record<
+    "reading" | "settling" | "snoozing",
+    Partial<OrchestrationV2ThreadShell>
+  > = {
+    reading: read,
+    settling: { settledOverride: "settled", settledAt: COMPLETED_AT },
+    snoozing: { snoozedAt: COMPLETED_AT, snoozedUntil: DateTime.makeUnsafe("2026-09-05") },
+  };
+  it.effect.each(["reading", "settling", "snoozing"] as const)(
+    "clears the card without an alert after %s the thread",
+    (action) =>
+      Effect.gen(function* () {
+        const handled = handledBy[action];
+        const { publish, advance, touch, phases } = yield* makeUnreadWait();
+        yield* publish(finished());
+        yield* TestClock.adjust("1 second");
+        yield* touch;
+        yield* publish(finished(handled));
+        yield* advance("5 seconds");
+        yield* advance("2 minutes");
+        yield* publish(finished({ ...handled, title: "Renamed" }));
+        yield* advance("5 seconds");
+        assert.deepEqual(phases(), ["running", null]);
+      }),
+  );
+
+  it.effect("still alerts for a thread left open with nobody there", () =>
+    Effect.gen(function* () {
+      const { publish, advance, phases } = yield* makeUnreadWait();
+      yield* publish(finished(read));
+      yield* advance("2 minutes");
+      yield* advance("5 seconds");
+      assert.deepEqual(phases(), ["running", "completed"]);
+    }),
+  );
+
+  it.effect("still alerts for a thread settled with nobody there, then clears it", () =>
+    Effect.gen(function* () {
+      const { publish, advance, phases } = yield* makeUnreadWait();
+      yield* publish(finished());
+      yield* publish(finished({ settledOverride: "settled", settledAt: COMPLETED_AT }));
+      yield* advance("2 minutes");
+      yield* advance("5 seconds");
+      yield* advance("5 seconds");
+      yield* advance("5 seconds");
+      assert.deepEqual(phases(), ["running", "completed", null]);
+    }),
+  );
+
+  it.effect("does not wait when nobody has used a client lately", () =>
+    Effect.gen(function* () {
+      const { publish, advance, phases } = yield* makeUnreadWait();
+      yield* TestClock.adjust("2 minutes");
+      const completedAt = yield* DateTime.now;
+      yield* publish(finished({ latestRunCompletedAt: completedAt }));
+      yield* advance("5 seconds");
+      assert.deepEqual(phases(), ["running", "completed"]);
+    }),
+  );
+
+  it.effect("publishes approvals and input requests at once", () =>
+    Effect.gen(function* () {
+      const { publish, phases } = yield* makeUnreadWait();
+      yield* publish(finished());
+      yield* publish(
+        finished({
+          pendingRuntimeRequest: {
+            id: RuntimeRequestId.make("request"),
+            kind: "command",
+            createdAt: COMPLETED_AT,
+          },
+        }),
+      );
+      assert.deepEqual(phases(), ["running", "waiting_for_approval"]);
+    }),
+  );
+
+  it.effect("drops a waiting result when a new run starts, and times the next one anew", () =>
+    Effect.gen(function* () {
+      const { publish, advance, touch, phases } = yield* makeUnreadWait();
+      yield* publish(finished());
+      yield* advance("1 minute");
+      yield* publish(shell({ latestRunId: RunId.make("run-2") }));
+      yield* touch;
+      yield* publish(
+        finished({ latestRunId: RunId.make("run-2"), latestRunCompletedAt: yield* DateTime.now }),
+      );
+      yield* advance("1 minute");
+      assert.deepEqual(phases(), ["running"]);
+      yield* advance("1 minute");
+      yield* advance("5 seconds");
+      assert.deepEqual(phases(), ["running", "completed"]);
+    }),
+  );
+
+  it.effect("keeps a read result quiet after a relink", () =>
+    Effect.gen(function* () {
+      const { publish, advance, touch, secrets, phases } = yield* makeUnreadWait();
+      yield* publish(finished());
+      yield* TestClock.adjust("1 second");
+      yield* touch;
+      yield* publish(finished(read));
+      yield* advance("5 seconds");
+      yield* secrets.set(
+        RELAY_ENVIRONMENT_CREDENTIAL_SECRET,
+        new TextEncoder().encode("credential-2"),
+      );
+      yield* publish(finished(read));
+      yield* advance("5 seconds");
+      assert.notInclude(phases(), "completed");
+    }),
+  );
+
+  it.effect("clears the card as soon as a visit event arrives", () =>
+    Effect.gen(function* () {
+      const events = yield* Queue.unbounded<OrchestrationV2DomainEvent>();
+      const pulls = yield* Queue.unbounded<void>();
+      const { relay, publish, advance, touch, currentShell, phases } = yield* makeUnreadWait({
+        domainEvents: Stream.fromEffectRepeat(
+          Queue.offer(pulls, undefined).pipe(Effect.andThen(Queue.take(events))),
+        ),
+      });
+      yield* relay.start();
+      yield* Queue.take(pulls);
+      yield* publish(finished());
+      yield* TestClock.adjust("1 second");
+      yield* touch;
+      yield* Ref.set(currentShell, finished(read));
+      yield* Queue.offer(events, {
+        id: EventId.make("event:visit"),
+        type: "thread.visit-recorded",
+        threadId: THREAD_ID,
+        occurredAt: yield* DateTime.now,
+        payload: read,
+      });
+      yield* Queue.take(pulls);
+      yield* relay.drain;
+      yield* advance("5 seconds");
+      assert.deepEqual(phases(), ["running", null]);
+    }),
+  );
+
+  it.effect("treats a result that replaces a read one as a new result", () =>
+    Effect.gen(function* () {
+      const { publish, advance, touch, phases } = yield* makeUnreadWait();
+      yield* publish(finished());
+      yield* TestClock.adjust("1 second");
+      yield* touch;
+      yield* publish(finished(read));
+      yield* advance("5 seconds");
+      // A short run can finish before its start was ever published.
+      const nextCompletedAt = yield* DateTime.now;
+      yield* publish(
+        finished({ latestRunId: RunId.make("run-2"), latestRunCompletedAt: nextCompletedAt }),
+      );
+      yield* advance("2 minutes");
+      yield* advance("5 seconds");
+      assert.deepEqual(phases(), ["running", null, "completed"]);
+    }),
+  );
+
+  describe("after a restart", () => {
+    const completedAt = DateTime.makeUnsafe("2026-09-04T11:59:00.000Z");
+    const setup = Effect.fnUntraced(function* (thread: OrchestrationV2ThreadShell) {
+      yield* TestClock.setTime(DateTime.toEpochMillis(DateTime.makeUnsafe(NOW)));
+      const test = yield* makeTestRelay({ alertDelayMinutes: 2, catchUpThreads: [thread] });
+      yield* Ref.set(test.currentShell, thread);
+      yield* test.relay.start();
+      const advance = Effect.fnUntraced(function* (duration: "5 seconds" | "1 minute") {
+        yield* TestClock.adjust(duration);
+        yield* test.relay.drain;
+      });
+      return { ...test, advance };
+    });
+
+    it.effect("resumes the wait for an unread result", () =>
+      Effect.gen(function* () {
+        const { advance, publications } = yield* setup(
+          finished({ latestRunCompletedAt: completedAt }),
+        );
+        yield* advance("5 seconds");
+        yield* advance("5 seconds");
+        assert.equal(publications.length, 0);
+        yield* advance("1 minute");
+        yield* advance("5 seconds");
+        assert.deepEqual(
+          publications.map(({ state }) => state?.phase),
+          ["completed"],
+        );
+      }),
+    );
+
+    it.effect("clears the card for a result that was read", () =>
+      Effect.gen(function* () {
+        const { advance, publications } = yield* setup(
+          finished({ latestRunCompletedAt: completedAt, lastVisitedAt: completedAt }),
+        );
+        yield* advance("5 seconds");
+        yield* advance("5 seconds");
+        yield* advance("1 minute");
+        assert.deepEqual(
+          publications.map(({ state }) => state),
+          [null],
+        );
+      }),
+    );
+  });
 });
 
 describe("AgentAwarenessRelay", () => {

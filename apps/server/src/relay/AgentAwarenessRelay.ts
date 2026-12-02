@@ -41,6 +41,7 @@ import * as HttpClientRequest from "effect/http/HttpClientRequest";
 import * as HttpApiClient from "effect/http-api/HttpApiClient";
 
 import * as ServerSecretStore from "../auth/ServerSecretStore.ts";
+import * as BackgroundPolicy from "../background/BackgroundPolicy.ts";
 import {
   isAgentActivityPublishingEnabledValue,
   PUBLISH_AGENT_ACTIVITY_SECRET,
@@ -54,6 +55,7 @@ import * as ThreadManagement from "../orchestration-v2/ThreadManagementService.t
 import { isSnoozed } from "../orchestration-v2/ThreadSettlementService.ts";
 import * as ProjectService from "../project/ProjectService.ts";
 import { forkParked } from "../serverActivation.ts";
+import * as ServerSettings from "../serverSettings.ts";
 
 export class AgentAwarenessRelay extends Context.Service<
   AgentAwarenessRelay,
@@ -387,16 +389,42 @@ function snoozedCompletion(
   return isSnoozed(thread, completedAt);
 }
 
-function terminalWorkSinceStart(thread: AgentAwarenessThread, startedAt: number): boolean {
+/** `delayMs` keeps results whose unread wait was still running when the server restarted. */
+function terminalWorkSinceStart(
+  thread: AgentAwarenessThread,
+  startedAt: number,
+  delayMs = 0,
+): boolean {
   return (
     thread.latestRunCompletedAt != null &&
-    DateTime.toEpochMillis(thread.latestRunCompletedAt) > startedAt
+    DateTime.toEpochMillis(thread.latestRunCompletedAt) + delayMs > startedAt
+  );
+}
+
+const isTerminalAwareness = (state: { readonly phase: string } | null) =>
+  state?.phase === "completed" || state?.phase === "failed";
+
+interface UnreadResult {
+  readonly key: string;
+  readonly outcome: "waiting" | "alert" | "quiet";
+  readonly wakeAt?: number;
+  /** When a delayed alert went out; the relay drops alerts whose result is older than 2 minutes. */
+  readonly alertedAt?: string;
+}
+
+/** Settling and snoozing deal with a result too, without opening its thread. */
+function resultHandled(thread: AgentAwarenessThread, completedAt: DateTime.Utc): boolean {
+  const since = (at: DateTime.Utc | null | undefined) =>
+    at != null && DateTime.isGreaterThanOrEqualTo(at, completedAt);
+  return (
+    thread.settledOverride === "settled" || since(thread.lastVisitedAt) || since(thread.snoozedAt)
   );
 }
 
 export function resolveAgentAwarenessRelayActiveThreadIds(input: {
   readonly environmentId: EnvironmentId;
   readonly startedAt: number;
+  readonly alertDelayMs?: number;
   readonly projects: ReadonlyArray<Pick<Project, "id" | "title">>;
   readonly threads: ReadonlyArray<AgentAwarenessThread>;
 }): ReadonlyArray<ThreadId> {
@@ -418,7 +446,7 @@ export function resolveAgentAwarenessRelayActiveThreadIds(input: {
         state !== null &&
         (state.phase !== "completed" && state.phase !== "failed"
           ? true
-          : terminalWorkSinceStart(thread, input.startedAt))
+          : terminalWorkSinceStart(thread, input.startedAt, input.alertDelayMs))
       );
     })
     .map((thread) => thread.id);
@@ -432,6 +460,8 @@ export const make = Effect.gen(function* () {
   const projects = yield* ProjectService.ProjectService;
   const random = yield* SecureRandom.SecureRandom;
   const signingKey = yield* EnvironmentSigningKey;
+  const serverSettings = yield* ServerSettings.ServerSettingsService;
+  const backgroundPolicy = yield* BackgroundPolicy.BackgroundPolicy;
   const scope = yield* Effect.scope;
   const startedAt = (yield* DateTime.now).epochMilliseconds;
   const catchUpRequests = yield* Queue.dropping<void>(1);
@@ -440,6 +470,8 @@ export const make = Effect.gen(function* () {
   // its first alert time through parent renames, relinks and the parent's own requests.
   const childAlertByThread = new Map<ThreadId, SubagentAlert>();
   const subagentRequests = new Map<ThreadId, SubagentRequest>();
+  // Outlives relinks, whose catch-up would otherwise alert for a result already read.
+  const unreadResults = new Map<ThreadId, UnreadResult>();
 
   const readSecretString = (name: string) =>
     secrets
@@ -463,6 +495,11 @@ export const make = Effect.gen(function* () {
 
   const readPublishAgentActivityEnabled = readSecretString(PUBLISH_AGENT_ACTIVITY_SECRET).pipe(
     Effect.map(isAgentActivityPublishingEnabledValue),
+  );
+
+  const readAlertDelayMs = serverSettings.getSettings.pipe(
+    Effect.map((settings) => settings.mobileAlertDelayMinutes * 60_000),
+    Effect.orElseSucceed(() => 0),
   );
 
   const makeRelayClient = (relayConfig: {
@@ -495,6 +532,8 @@ export const make = Effect.gen(function* () {
     Effect.forEach([...publishRetries.keys()], cancelPublishRetry, { discard: true }),
   );
   let schedulePublishRetry: (threadId: ThreadId) => Effect.Effect<void> = () => Effect.void;
+  let scheduleUnreadWake: (threadId: ThreadId, delayMs: number) => Effect.Effect<void> = () =>
+    Effect.void;
   let enqueueTopLevelPublish: (threadId: ThreadId) => Effect.Effect<void> = () => Effect.void;
   const resetPublishedConnection = Effect.gen(function* () {
     publishedRelayConfig = undefined;
@@ -598,16 +637,39 @@ export const make = Effect.gen(function* () {
     const project = Option.isSome(thread)
       ? yield* projects.getById(thread.value.projectId)
       : Option.none<Project>();
-    const snapshot = resolveAgentAwarenessRelayPublishSnapshot({
+    const resolved = resolveAgentAwarenessRelayPublishSnapshot({
       environmentId,
       thread,
       project,
       pendingSubagentRequest: yield* currentSubagentRequestFor(threadId),
     });
+    // Settlement hides the state a waiting result still has to be judged by.
+    const resultState =
+      resolved.state === null && unreadResults.has(threadId) && Option.isSome(thread)
+        ? resolveAgentAwarenessRelayPublishSnapshot({
+            environmentId,
+            thread: Option.some({ ...thread.value, settledOverride: null }),
+            project,
+            pendingSubagentRequest: null,
+          }).state
+        : resolved.state;
+    const unreadResult =
+      Option.isSome(thread) && isTerminalAwareness(resultState)
+        ? yield* resolveUnreadResult(thread.value)
+        : null;
+    if (unreadResult === null) unreadResults.delete(threadId);
+    if (unreadResult?.outcome === "waiting") return;
+    const snapshot =
+      unreadResult?.outcome === "quiet"
+        ? { ...resolved, state: null }
+        : unreadResult?.alertedAt !== undefined && resolved.state !== null
+          ? { ...resolved, state: { ...resolved.state, updatedAt: unreadResult.alertedAt } }
+          : resolved;
     const publishIdentity = agentAwarenessPublishIdentity(snapshot.state, snapshot.subagentWait);
     const publishedStateByThread = yield* Ref.get(publishedStateByThreadRef);
     if (
-      (snapshot.state?.phase === "completed" || snapshot.state?.phase === "failed") &&
+      isTerminalAwareness(snapshot.state) &&
+      unreadResult === null &&
       !hasLivePublishedState(publishedStateByThread, threadId)
     ) {
       if (Option.isNone(thread) || !terminalWorkSinceStart(thread.value, startedAt)) return;
@@ -672,8 +734,11 @@ export const make = Effect.gen(function* () {
               pendingSubagentRequest: null,
             })
           : null;
-      if (unsettled?.state?.phase === "completed") {
-        const completion = unsettled.state;
+      if (unsettled?.state != null && isTerminalAwareness(unsettled.state)) {
+        const completion =
+          unreadResult?.alertedAt === undefined
+            ? unsettled.state
+            : { ...unsettled.state, updatedAt: unreadResult.alertedAt };
         yield* publishState({
           projectId: unsettled.projectId,
           state: completion,
@@ -726,6 +791,48 @@ export const make = Effect.gen(function* () {
     yield* Ref.update(publishedStateByThreadRef, (publishedStates) =>
       new Map(publishedStates).set(threadId, publishIdentity),
     );
+  });
+
+  // Untraced like the helpers below: publishThreadUnsafe's span covers it.
+  const resolveUnreadResult = Effect.fnUntraced(function* (thread: AgentAwarenessThread) {
+    const completedAt = thread.latestRunCompletedAt;
+    const delayMs = yield* readAlertDelayMs;
+    if (completedAt == null || !terminalWorkSinceStart(thread, startedAt, delayMs)) return null;
+    const completedAtMs = DateTime.toEpochMillis(completedAt);
+    const key = `${thread.latestRunId ?? ""}:${completedAtMs}`;
+    const recorded = unreadResults.get(thread.id);
+    const current = recorded?.key === key ? recorded : undefined;
+    if (current !== undefined && current.outcome !== "waiting") return current;
+    if (current === undefined && thread.settledOverride === "settled") return null;
+
+    const now = yield* DateTime.now;
+    const interactedAt = yield* backgroundPolicy.lastInteractionAt;
+    const record = (result: Omit<UnreadResult, "key">): UnreadResult => {
+      const next = { key, ...result };
+      unreadResults.set(thread.id, next);
+      return next;
+    };
+    const beforeStart = completedAtMs <= startedAt;
+    // A focused window marks its open thread read with nobody there, so reading also takes input.
+    const usedSince =
+      beforeStart || (interactedAt !== null && DateTime.isGreaterThan(interactedAt, completedAt));
+    if (delayMs > 0 && usedSince && resultHandled(thread, completedAt)) {
+      return record({ outcome: "quiet" });
+    }
+    const dueAt = completedAtMs + delayMs;
+    const away =
+      interactedAt === null ||
+      now.epochMilliseconds - DateTime.toEpochMillis(interactedAt) >= delayMs;
+    if (current === undefined && !beforeStart && away) return record({ outcome: "alert" });
+    if (now.epochMilliseconds >= dueAt) {
+      if (current !== undefined && thread.settledOverride === "settled") {
+        heldCompletions.add(thread.id);
+      }
+      return record({ outcome: "alert", alertedAt: DateTime.formatIso(now) });
+    }
+    if (current?.wakeAt !== undefined && now.epochMilliseconds < current.wakeAt) return current;
+    yield* scheduleUnreadWake(thread.id, dueAt - now.epochMilliseconds);
+    return record({ outcome: "waiting", wakeAt: dueAt });
   });
 
   const readAwarenessThread = (threadId: ThreadId) =>
@@ -889,6 +996,7 @@ export const make = Effect.gen(function* () {
     const activeThreadIds = resolveAgentAwarenessRelayActiveThreadIds({
       environmentId,
       startedAt,
+      alertDelayMs: yield* readAlertDelayMs,
       projects: projectSnapshot.projects,
       threads: [...activitySnapshot.threads, ...liveChildren.filter((thread) => thread !== null)],
     });
@@ -935,6 +1043,13 @@ export const make = Effect.gen(function* () {
       }
     }
   });
+
+  scheduleUnreadWake = (threadId, delayMs) =>
+    Effect.sleep(delayMs).pipe(
+      Effect.andThen(worker.enqueue(threadId)),
+      Effect.forkIn(scope),
+      Effect.asVoid,
+    );
 
   schedulePublishConfirm = (threadId) =>
     Effect.forkIn(
@@ -983,7 +1098,10 @@ export const make = Effect.gen(function* () {
       yield* forkParked(
         Stream.runForEach(threads.streamDomainEvents, (event) => {
           const threadId = eventThreadId(event);
-          if (!shouldPublishAgentAwarenessEvent(event)) {
+          const mayHandleWaitingResult =
+            (event.type === "thread.visit-recorded" || event.type === "thread.snoozed") &&
+            unreadResults.get(threadId)?.outcome === "waiting";
+          if (!mayHandleWaitingResult && !shouldPublishAgentAwarenessEvent(event)) {
             return Effect.void;
           }
           return Effect.logDebug("agent activity publishing queued thread publish", {

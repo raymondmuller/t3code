@@ -12,27 +12,34 @@ struct AgentActivityLiveActivity: Widget {
         DynamicIslandExpandedRegion(.leading) {
           HStack(spacing: 5) {
             T3MarkLogo(height: 15, color: model.tint(for: .dark, monochrome: false))
-            Text(model.allDone || context.isStale ? model.activeLabel : "\(model.activeCount)")
-              .font(.system(size: 13, weight: .bold))
+            Text(model.shortSummary)
+              .font(.system(size: 13, weight: .semibold))
               .foregroundStyle(model.tint(for: .dark, monochrome: false))
+              .lineLimit(1)
+              .fixedSize(horizontal: true, vertical: false)
           }
           .padding(.leading, 4)
           .padding(.vertical, 4)
         }
+        DynamicIslandExpandedRegion(.trailing) {
+          if let modelTitle = model.heroRow?.modelTitle, !modelTitle.isEmpty {
+            Text(modelTitle)
+              .font(.system(size: 11))
+              .foregroundStyle(.secondary)
+              .lineLimit(1)
+              .minimumScaleFactor(0.7)
+              .padding(.trailing, 4)
+              .padding(.vertical, 4)
+          }
+        }
         DynamicIslandExpandedRegion(.bottom) {
           VStack(alignment: .leading, spacing: 5) {
             ForEach(Array(model.ordered.prefix(3).enumerated()), id: \.offset) { _, row in
-              AgentActivityCompactRow(
-                row: row,
-                colorScheme: .dark,
-                monochrome: false,
-                isLuminanceReduced: false
-              )
+              AgentActivityExpandedRow(row: row, timerStart: model.timerStart(row))
             }
           }
           .padding(.vertical, 2)
           .padding(.horizontal, 8)
-          .widgetURL(model.deepLinkURL)
         }
       } compactLeading: {
         T3MarkLogo(height: 14, color: model.tint(for: .dark, monochrome: false))
@@ -162,6 +169,28 @@ private struct AgentActivityLiveModel {
   var summary: String {
     attentionSuffix.isEmpty ? activeLabel : attentionSuffix
   }
+
+  // The expanded leading slot is narrow; "needs attention" clips there.
+  var shortSummary: String {
+    guard !attentionRows.isEmpty else { return activeLabel }
+    return text?.needYou?[String(attentionRows.count)]
+      ?? "\(attentionRows.count) need\(attentionRows.count == 1 ? "s" : "") you"
+  }
+
+  // SwiftUI counts the timer up on device, so it ticks without pushes or app wakeups.
+  func timerStart(_ row: AgentActivityRow) -> Date? {
+    guard !isStale, row.phase == "running" || row.phase == "starting",
+          let startedAt = row.startedAt else { return nil }
+    return AgentActivityLiveModel.isoWithFraction.date(from: startedAt)
+      ?? AgentActivityLiveModel.iso.date(from: startedAt)
+  }
+
+  private static let iso = ISO8601DateFormatter()
+  private static let isoWithFraction: ISO8601DateFormatter = {
+    let formatter = ISO8601DateFormatter()
+    formatter.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
+    return formatter
+  }()
 
   var compactTrailingLabel: String {
     if let attentionRow {
@@ -343,6 +372,45 @@ private struct AgentActivitySmallBanner: View {
     }
     .padding(10)
     .widgetURL(model.deepLinkURL)
+  }
+}
+
+private struct AgentActivityExpandedRow: View {
+  let row: AgentActivityRow
+  let timerStart: Date?
+
+  var body: some View {
+    let tint = AgentPhaseStyle.color(row.phase, colorScheme: .dark, monochrome: false)
+    let content = HStack(spacing: 7) {
+      Text(row.threadTitle)
+        .font(.system(size: 13, weight: .semibold))
+        .foregroundStyle(.primary)
+        .lineLimit(1)
+      Text(row.projectTitle)
+        .font(.system(size: 11))
+        .foregroundStyle(.secondary)
+        .lineLimit(1)
+      Spacer(minLength: 8)
+      if let timerStart {
+        Text(timerInterval: timerStart...timerStart.addingTimeInterval(86_400), countsDown: false)
+          .font(.system(size: 11, weight: .semibold))
+          .monospacedDigit()
+          .foregroundStyle(tint)
+          .multilineTextAlignment(.trailing)
+          .lineLimit(1)
+          .frame(width: 44, alignment: .trailing)
+      } else {
+        Text(row.status)
+          .font(.system(size: 11, weight: .semibold))
+          .foregroundStyle(tint)
+          .layoutPriority(1)
+      }
+    }
+    if let url = WidgetAppGroup.deepLinkURL(from: row.deepLink) {
+      Link(destination: url) { content }
+    } else {
+      content
+    }
   }
 }
 

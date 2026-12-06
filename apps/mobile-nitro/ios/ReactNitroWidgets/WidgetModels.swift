@@ -64,6 +64,7 @@ struct AgentActivityRow: Codable, Hashable, Sendable, Identifiable {
   var phase: String
   var status: String
   var updatedAt: String
+  var startedAt: String?
   var deepLink: String
 
   var id: String { "\(environmentId):\(threadId):\(phase):\(status)" }

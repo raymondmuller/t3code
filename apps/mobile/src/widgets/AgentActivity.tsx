@@ -1,15 +1,18 @@
-import { HStack, Image, Spacer, Text, VStack, ZStack } from "@expo/ui/swift-ui";
+import { HStack, Image, Link, Spacer, Text, VStack, ZStack } from "@expo/ui/swift-ui";
 import type { ComponentProps } from "react";
 import {
   accessibilityElement,
   accessibilityLabel,
   activityBackgroundTint,
+  fixedSize,
   font,
   foregroundStyle,
   frame,
   layoutPriority,
   lineLimit,
   minimumScaleFactor,
+  monospacedDigit,
+  multilineTextAlignment,
   padding,
   resizable,
   widgetURL,
@@ -40,6 +43,8 @@ export interface AgentActivityRowProps {
   readonly phase: AgentActivityPhase;
   readonly status: string;
   readonly updatedAt: string;
+  /** When the current run began; drives the on-device elapsed timer. */
+  readonly startedAt?: string;
   readonly deepLink: string;
 }
 
@@ -173,6 +178,12 @@ function AgentActivity(
       : (text?.active[String(props.activeCount)] ?? `${props.activeCount} active`);
   const showCompactGlyph = !attentionRow && !failedRow && !allDone && !environment.isStale;
   const summary = attentionSuffix || activeLabel;
+  // The expanded leading slot is narrow; "needs attention" clips there.
+  const shortSummary =
+    attentionRows.length > 0
+      ? (text?.needYou[String(attentionRows.length)] ??
+        `${attentionRows.length} need${attentionRows.length === 1 ? "s" : ""} you`)
+      : activeLabel;
 
   // Widget taps target the containing app, so its production scheme is safe in every build.
   const deepLinkRow = attentionRow ?? row0;
@@ -181,6 +192,32 @@ function AgentActivity(
       ? `t3code://${deepLinkRow.deepLink.slice(1)}`
       : null;
   const linkModifiers = deepLink ? [widgetURL(deepLink)] : [];
+  const rowLink = (row: AgentActivityRowProps) =>
+    row.deepLink.startsWith("/") && !row.deepLink.startsWith("//")
+      ? `t3code://${row.deepLink.slice(1)}`
+      : null;
+
+  // SwiftUI counts the timer up on device, so it ticks without pushes or app wakeups.
+  const timerStart = (row: AgentActivityRowProps | undefined) => {
+    if (!row?.startedAt || environment.isStale) return null;
+    if (row.phase !== "running" && row.phase !== "starting") return null;
+    const start = Date.parse(row.startedAt);
+    return Number.isFinite(start) ? start : null;
+  };
+  const renderTimer = (start: number, size: number, color: Foreground, width: number) => (
+    <Text
+      timerInterval={{ lower: new Date(start), upper: new Date(start + 86_400_000) }}
+      countsDown={false}
+      modifiers={[
+        font({ weight: "semibold", size }),
+        monospacedDigit(),
+        foregroundStyle(color),
+        multilineTextAlignment("trailing"),
+        lineLimit(1),
+        frame({ width, alignment: "trailing" }),
+      ]}
+    />
+  );
 
   type SFName = NonNullable<ComponentProps<typeof Image>["systemName"]>;
   const phaseSymbol = (phase: AgentActivityPhase): SFName => {
@@ -246,6 +283,42 @@ function AgentActivity(
       </Text>
     </HStack>
   );
+
+  const renderExpandedRow = (row: AgentActivityRowProps) => {
+    const start = timerStart(row);
+    const content = (
+      <HStack spacing={7} alignment="center">
+        <Text
+          modifiers={[
+            font({ weight: "semibold", size: 13 }),
+            foregroundStyle(primaryForeground),
+            lineLimit(1),
+          ]}
+        >
+          {row.threadTitle}
+        </Text>
+        <Text modifiers={[font({ size: 11 }), foregroundStyle(secondaryForeground), lineLimit(1)]}>
+          {row.projectTitle}
+        </Text>
+        <Spacer minLength={8} />
+        {start !== null ? (
+          renderTimer(start, 11, phaseTint(row.phase), 44)
+        ) : (
+          <Text
+            modifiers={[
+              font({ weight: "semibold", size: 11 }),
+              foregroundStyle(phaseTint(row.phase)),
+              layoutPriority(1),
+            ]}
+          >
+            {row.status}
+          </Text>
+        )}
+      </HStack>
+    );
+    const href = rowLink(row);
+    return href ? <Link destination={href}>{content}</Link> : content;
+  };
 
   // Image views only honor `resizable` directly (frame/foregroundStyle are
   // dropped), so we size it via a container frame the resizable image fills and
@@ -386,27 +459,38 @@ function AgentActivity(
       : renderLogo(11, tint, linkModifiers),
     expandedLeading: (
       <HStack spacing={5} alignment="center" modifiers={[padding({ leading: 4, vertical: 4 })]}>
-        {renderLogo(15, tint)}
-        <Text modifiers={[font({ weight: "bold", size: 13 }), foregroundStyle(tint)]}>
-          {allDone || environment.isStale ? activeLabel : `${props.activeCount}`}
+        {renderLogo(15, headerTint)}
+        <Text
+          modifiers={[
+            font({ weight: "semibold", size: 13 }),
+            foregroundStyle(headerTint),
+            lineLimit(1),
+            fixedSize({ horizontal: true, vertical: false }),
+          ]}
+        >
+          {shortSummary}
         </Text>
       </HStack>
     ),
     expandedCenter: null,
-    expandedTrailing: null,
-    expandedBottom: (
-      <VStack
-        alignment="leading"
-        spacing={5}
-        modifiers={
-          deepLink
-            ? [padding({ vertical: 2, horizontal: 8 }), widgetURL(deepLink)]
-            : [padding({ vertical: 2, horizontal: 8 })]
-        }
+    expandedTrailing: heroRow?.modelTitle ? (
+      <Text
+        modifiers={[
+          font({ size: 11 }),
+          foregroundStyle(secondaryForeground),
+          lineLimit(1),
+          minimumScaleFactor(0.7),
+          padding({ trailing: 4, vertical: 4 }),
+        ]}
       >
-        {row0 ? renderCompactRow(row0) : null}
-        {row1 ? renderCompactRow(row1) : null}
-        {row2 ? renderCompactRow(row2) : null}
+        {heroRow.modelTitle}
+      </Text>
+    ) : null,
+    expandedBottom: (
+      <VStack alignment="leading" spacing={5} modifiers={[padding({ vertical: 2, horizontal: 8 })]}>
+        {row0 ? renderExpandedRow(row0) : null}
+        {row1 ? renderExpandedRow(row1) : null}
+        {row2 ? renderExpandedRow(row2) : null}
       </VStack>
     ),
   };

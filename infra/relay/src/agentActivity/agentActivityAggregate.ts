@@ -41,6 +41,7 @@ function aggregateRowForState(state: RelayAgentActivityState) {
     phase: state.phase,
     status: statusForPhase(state.phase),
     updatedAt: state.updatedAt,
+    ...(state.startedAt === undefined ? {} : { startedAt: state.startedAt }),
     deepLink: state.deepLink,
   };
 }

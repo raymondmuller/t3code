@@ -23,6 +23,7 @@ describe("projectThreadAwarenessV2", () => {
     overrides: Partial<
       Pick<
         OrchestrationV2ThreadShell,
+        | "activityRunStartedAt"
         | "activityRunStatus"
         | "latestRunBackgroundWake"
         | "latestRunStopRequested"
@@ -200,6 +201,28 @@ describe("projectThreadAwarenessV2", () => {
       phase: "waiting_for_input",
       headline: "Waiting for input",
     });
+  });
+
+  it.each([
+    ["running", null, "2026-05-22T11:55:00.000Z"],
+    ["waiting for approval", "command", undefined],
+  ] as const)("times the run only while %s", (_, requestKind, startedAt) => {
+    const state = projectThreadAwarenessV2({
+      environmentId: "env-1" as EnvironmentId,
+      project,
+      thread: v2Thread({
+        activityRunStartedAt: DateTime.makeUnsafe("2026-05-22T11:55:00.000Z"),
+        pendingRuntimeRequest:
+          requestKind === null
+            ? null
+            : {
+                id: RuntimeRequestId.make("request-approval"),
+                kind: requestKind,
+                createdAt: updatedAt,
+              },
+      }),
+    });
+    expect(state?.startedAt).toBe(startedAt);
   });
 
   it("does not present authentication refreshes as user approvals", () => {

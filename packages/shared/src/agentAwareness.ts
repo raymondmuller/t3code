@@ -71,6 +71,8 @@ export interface AgentAwarenessState {
   readonly detail?: string;
   readonly modelTitle: string;
   readonly updatedAt: string;
+  /** When the current run began, while it is starting or running. */
+  readonly startedAt?: string;
   readonly deepLink: string;
 }
 
@@ -86,6 +88,7 @@ export interface ProjectThreadAwarenessV2Input {
   readonly project: Pick<Project, "title">;
   readonly thread: Pick<
     OrchestrationV2ThreadShell,
+    | "activityRunStartedAt"
     | "activityRunStatus"
     | "delegatedFrom"
     | "id"
@@ -136,6 +139,10 @@ export function projectThreadAwarenessV2(
       : phase === "failed"
         ? "The agent run failed."
         : undefined;
+  const startedAt =
+    (phase === "running" || phase === "starting") && thread.activityRunStartedAt
+      ? DateTime.formatIso(thread.activityRunStartedAt)
+      : undefined;
   return {
     environmentId,
     threadId: thread.id,
@@ -152,6 +159,7 @@ export function projectThreadAwarenessV2(
         ? thread.updatedAt
         : DateTime.max(thread.updatedAt, subagentRequest.updatedAt),
     ),
+    ...(startedAt === undefined ? {} : { startedAt }),
     deepLink: buildAgentAwarenessDeepLink({ environmentId, threadId: thread.id }),
   };
 }

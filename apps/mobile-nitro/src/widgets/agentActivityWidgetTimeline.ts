@@ -23,6 +23,7 @@ export interface AgentActivityRowProps {
   readonly phase: AgentActivityPhase;
   readonly status: string;
   readonly updatedAt: string;
+  readonly startedAt?: string;
   readonly deepLink: string;
 }
 
